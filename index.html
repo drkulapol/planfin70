@@ -109,6 +109,8 @@ tr.open .caret{transform:rotate(90deg)}
 .trleg{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:12.5px;color:#475467;margin-top:4px}
 .trleg span{display:inline-flex;align-items:center;gap:6px}
 .trleg i{display:inline-block;width:14px;height:12px;border-radius:2px}
+#trMx tr[data-k]{cursor:pointer}
+#trMx tr[data-k]:hover td.l{background:#eef3f1}
 #trMx td.l{cursor:pointer;white-space:normal;min-width:300px;max-width:460px}
 #trMx tr.mxg td.l{background:#f1f7f4}
 #trMx tr.mxl td.l{font-size:12.5px}
@@ -197,8 +199,9 @@ if(nav.parentElement===document.body){var b=getComputedStyle(document.body),f=fu
       <div class="tbl-wrap" style="margin-top:10px"><table id="trTbl"></table></div>
     </div>
     <div class="card">
-      <h2>สรุปรายหมวด × เดือน (% เทียบค่าที่ควรเป็น)</h2>
-      <p class="note">แต่ละเดือนแสดง 2 ค่า: <b>สะสม</b> และ <b>เฉพาะเดือน</b> · สีเขียว = อยู่ในช่วง ±<span class="thrv">5</span>% · สีแดง = เกินเกณฑ์ · คลิก ▶ เพื่อดูกลุ่มวิเคราะห์และรายบรรทัดในหมวด · คลิกชื่อรายการเพื่อดูกราฟของรายการนั้น</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="margin:0">สรุปรายหมวด × เดือน (% เทียบค่าที่ควรเป็น)</h2>
+        <div style="display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:13px">มุมมอง</span><div class="seg" id="mxSeg"><button data-v="cum">สะสม</button><button data-v="mon">รายเดือน</button><button data-v="both">ทั้งสองแบบ</button></div></div></div>
+      <p class="note">เลือกมุมมอง <b>สะสม</b> / <b>รายเดือน</b> / <b>ทั้งสองแบบ</b> ได้ที่ปุ่มขวาบน · สีเขียว = อยู่ในช่วง ±<span class="thrv">5</span>% · สีแดง = เกินเกณฑ์ · คลิกหมวด P หรือกลุ่มวิเคราะห์เพื่อขยายดูรายการย่อย (และแสดงกราฟของรายการนั้นด้านบน) · คลิกรายบรรทัดเพื่อดูกราฟของบัญชีนั้น</p>
       <div class="tbl-wrap"><table class="hm" id="trMx"></table></div>
     </div>
   </section>
@@ -297,7 +300,7 @@ const $=s=>document.querySelector(s);
 const fmt=n=>(n==null||isNaN(n))?'–':Math.round(n).toLocaleString('th-TH');
 const fmtM=n=>{if(n==null||isNaN(n))return'–';const a=Math.abs(n);if(a>=1e6)return(n/1e6).toLocaleString('th-TH',{maximumFractionDigits:2})+' ล้าน';return Math.round(n).toLocaleString('th-TH')};
 const pctS=p=>(p==null||!isFinite(p))?'–':(p>0?'+':'')+(p*100).toFixed(1)+'%';
-const st={trMed:true,trBy:'lvl',trOpen:{},trp:'REVX',trk:'mon',mi:MS.length-1,mode:'cum',trm:'REVX',hgrp:'',prov:'',lvl:'',hosp:'',thr:5,ucx:true,autox:true,sort:{h:['revDev',1],l:['absd',-1]},open:{}};
+const st={mxv:'both',trMed:true,trBy:'lvl',trOpen:{},trp:'REVX',trk:'mon',mi:MS.length-1,mode:'cum',trm:'REVX',hgrp:'',prov:'',lvl:'',hosp:'',thr:5,ucx:true,autox:true,sort:{h:['revDev',1],l:['absd',-1]},open:{}};
 const THMONTH=['ต.ค.','พ.ย.','ธ.ค.','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.'];
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -815,11 +818,14 @@ function renderTrend(){
   h+=`<tr class="tot"><td class="l">แผนทั้งปี</td><td colspan="8" class="l">${fmt(ser.length?ser[0].plan:0)}</td></tr>`;
   $('#trTbl').innerHTML=h+'</tbody>';
   // matrix
-  let mx=`<thead><tr><th class="l" rowspan="2">รายการ</th>${MS.map(m=>`<th colspan="2">${mLab(m)}</th>`).join('')}</tr><tr>${MS.map(()=>'<th>สะสม</th><th>เดือน</th>').join('')}</tr></thead><tbody>`;
+  const V=st.mxv,nc=V==='both'?2:1;
+  document.querySelectorAll('#mxSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.v===V);b.onclick=()=>{st.mxv=b.dataset.v;renderTrend()}});
+  let mx=V==='both'?`<thead><tr><th class="l" rowspan="2">รายการ</th>${MS.map(m=>`<th colspan="2">${mLab(m)}</th>`).join('')}</tr><tr>${MS.map(()=>'<th>สะสม</th><th>เดือน</th>').join('')}</tr></thead><tbody>`
+    :`<thead><tr><th class="l">รายการ</th>${MS.map(m=>`<th>${mLab(m)}<br><span style="font-weight:400">${V==='cum'?'สะสม':'เฉพาะเดือน'}</span></th>`).join('')}</tr></thead><tbody>`;
   const cell=(a,e,side)=>{if(e===0&&a===0)return`<td style="background:#fff;color:#d0d5dd">·</td>`;const s_=status(a,e,side),d=dev(a,e);const[bg,fg]=heatColor(s_,d);return`<td style="background:${bg};color:${fg}" data-t="${esc(`ควรเป็น ${fmt(e)} · ผลจริง ${fmt(a)} · ${pctS(d)}`)}">${d==null?'ไม่มีแผน':pctS(d)}</td>`};
   const row=(key,label,side_,cls,lvl,caret,open)=>{const sr=seriesFrom(key,base);if(sr.every(r=>r.plan===0&&r.cumA===0))return'';
     const pad=lvl===0?'':`padding-left:${10+lvl*18}px;`;
-    return `<tr data-k="${key}" class="${cls}"${key===st.trm?' style="outline:2px solid #1f6f5c"':''}><td class="l" style="${pad}${cls==='mxt'?'font-weight:700':''}">${caret?`<span class="mxc" data-o="${key}">${open?'▼':'▶'}</span> `:''}${label}</td>${sr.map(r=>cell(r.cumA,r.cumE,side_)+cell(r.monA,r.monE,side_)).join('')}</tr>`};
+    return `<tr data-k="${key}" class="${cls}"${key===st.trm?' style="outline:2px solid #1f6f5c"':''}><td class="l" style="${pad}${cls==='mxt'?'font-weight:700':''}">${caret?`<span class="mxc" data-o="${key}">${open?'▼':'▶'}</span> `:''}${label}</td>${sr.map(r=>(V!=='mon'?cell(r.cumA,r.cumE,side_):'')+(V!=='cum'?cell(r.monA,r.monE,side_):'')).join('')}</tr>`};
   topList().forEach(t=>{
     const isP=/^P/.test(t[0]),op=!!st.trOpen[t[0]];
     mx+=row(t[0],esc(t[1]),t[2],isP?'mxp':'mxt',0,isP,op);
@@ -828,13 +834,14 @@ function renderTrend(){
         mx+=row(g.id,`<span class="gtag">กลุ่มวิเคราะห์</span> ${esc(g.n)}`,'R','mxg',1,true,go);
         if(go)g.idx.filter(nz).forEach(i=>{mx+=row('L:'+LINES[i].c,`<span class="muted">${LINES[i].c}</span> ${esc(LINES[i].n)}`,LINES[i].c[0]==='5'?'E':'R','mxl',2,false)});});
       const oth=(lineIdx[t[0]]||[]).filter(i=>!lineGrp[i]&&nz(i));
-      if(oth.length&&grpOf(t[0]).length)mx+=`<tr><td class="l muted" style="padding-left:28px;font-size:12px" colspan="${1+MS.length*2}">บัญชีอื่นในหมวด ${t[0]}</td></tr>`;
+      if(oth.length&&grpOf(t[0]).length)mx+=`<tr><td class="l muted" style="padding-left:28px;font-size:12px" colspan="${1+MS.length*nc}">บัญชีอื่นในหมวด ${t[0]}</td></tr>`;
       oth.forEach(i=>{mx+=row('L:'+LINES[i].c,`<span class="muted">${LINES[i].c}</span> ${esc(LINES[i].n)}`,LINES[i].c[0]==='5'?'E':'R','mxl',1,false)});
     }
   });
   $('#trMx').innerHTML=mx+'</tbody>';
-  $('#trMx').querySelectorAll('.mxc').forEach(c=>c.onclick=ev=>{ev.stopPropagation();const k=c.dataset.o;st.trOpen[k]=!st.trOpen[k];renderTrend()});
-  $('#trMx').querySelectorAll('tr[data-k]').forEach(tr=>tr.querySelector('td').onclick=()=>{st.trm=tr.dataset.k;renderTrend();window.scrollTo({top:$('#p-trend').offsetTop-10,behavior:'smooth'})});
+  $('#trMx').querySelectorAll('tr[data-k]').forEach(tr=>{tr.onclick=()=>{const k=tr.dataset.k;
+    if(tr.querySelector('.mxc')){st.trOpen[k]=!st.trOpen[k];st.trm=k;renderTrend();}
+    else{st.trm=k;renderTrend();window.scrollTo({top:$('#p-trend').offsetTop-10,behavior:'smooth'})}}});
   $('#trMx').querySelectorAll('td[data-t]').forEach(td=>{td.onmousemove=e=>tip(e,td.dataset.t);td.onmouseleave=hideTip});
 }
 
