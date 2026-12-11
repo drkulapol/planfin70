@@ -99,6 +99,15 @@ tr.open .caret{transform:rotate(90deg)}
 .chip:hover{border-color:var(--c)}
 .chip small{color:var(--muted);font-size:11.5px}
 .h3{font-size:14px;margin:6px 0 2px;color:#344054}
+.trbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.trhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.trt{font-size:14px;color:#475467}
+.seg{display:inline-flex;border:1px solid #cfd4dc;border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13.5px;border:0;background:#fff;padding:6px 14px;cursor:pointer;color:#344054}
+.seg button.on{background:#1f6f5c;color:#fff}
+.trleg{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;font-size:12.5px;color:#475467;margin-top:4px}
+.trleg span{display:inline-flex;align-items:center;gap:6px}
+.trleg i{display:inline-block;width:14px;height:12px;border-radius:2px}
 #trMx td.l{cursor:pointer}
 .counts{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .counts div{background:var(--neutral-bg);border-radius:10px;padding:8px 12px;font-size:13px}
@@ -170,10 +179,12 @@ if(nav.parentElement===document.body){var b=getComputedStyle(document.body),f=fu
         <label class="muted" style="font-size:13px">รายการที่ดู <select id="trM" class="btn" style="max-width:520px"></select></label>
         <span class="legend" style="margin:0"><span><i style="background:#c9ecd8"></i>ช่วงผ่านเกณฑ์ ±<span class="thrv">5</span>% รอบค่าที่ควรเป็น</span><span><i style="background:#16794c"></i>ผลอยู่ในเกณฑ์</span><span><i style="background:#b42318"></i>ผลเกินเกณฑ์</span><span><i style="background:none;border-top:2px dashed #101828;height:0;border-radius:0"></i>ค่าที่ควรเป็น</span></span>
       </div>
-      <p class="note">กราฟไม่ขึ้นกับตัวเลือก "ข้อมูล ณ เดือน/มุมมอง" ด้านบน แต่ใช้ตัวกรองจังหวัด ระดับ และโรงพยาบาล · ค่าที่ควรเป็นแบบสะสม = แผนทั้งปี × เดือน/12 · แบบรายเดือน = แผนทั้งปี ÷ 12</p>
-      <div class="grid2">
-        <div><h3 class="h3">สะสมถึงแต่ละเดือน</h3><div id="trCum" class="chart"></div></div>
-        <div><h3 class="h3">เฉพาะในเดือนนั้น ๆ</h3><div id="trMon" class="chart"></div></div>
+      <p class="note">กราฟไม่ขึ้นกับตัวเลือก "ข้อมูล ณ เดือน/มุมมอง" ด้านบน แต่ใช้ตัวกรองจังหวัด ระดับ และโรงพยาบาล · เป้าหมายรายเดือน = แผนทั้งปี ÷ 12 · เป้าหมายสะสม = แผนทั้งปี × เดือน/12 · มัธยฐานกลุ่ม = ค่ามัธยฐานของโรงพยาบาลระดับเดียวกันในเขต (แสดงเมื่อเลือกโรงพยาบาลเดียว)</p>
+      <div class="trbox">
+        <div class="trhead"><span class="trt" id="trChartTitle">ผลจริงเทียบเป้าหมาย รายเดือน (ล้านบาท)</span>
+          <div class="seg"><button data-k="mon">รายเดือน</button><button data-k="cum">สะสม</button></div></div>
+        <div id="trChart" class="chart"></div>
+        <div class="trleg" id="trLeg"></div>
       </div>
       <div class="tbl-wrap" style="margin-top:10px"><table id="trTbl"></table></div>
     </div>
@@ -278,7 +289,7 @@ const $=s=>document.querySelector(s);
 const fmt=n=>(n==null||isNaN(n))?'–':Math.round(n).toLocaleString('th-TH');
 const fmtM=n=>{if(n==null||isNaN(n))return'–';const a=Math.abs(n);if(a>=1e6)return(n/1e6).toLocaleString('th-TH',{maximumFractionDigits:2})+' ล้าน';return Math.round(n).toLocaleString('th-TH')};
 const pctS=p=>(p==null||!isFinite(p))?'–':(p>0?'+':'')+(p*100).toFixed(1)+'%';
-const st={mi:MS.length-1,mode:'cum',trm:'REVX',hgrp:'',prov:'',lvl:'',hosp:'',thr:5,ucx:true,autox:true,sort:{h:['revDev',1],l:['absd',-1]},open:{}};
+const st={trk:'mon',mi:MS.length-1,mode:'cum',trm:'REVX',hgrp:'',prov:'',lvl:'',hosp:'',thr:5,ucx:true,autox:true,sort:{h:['revDev',1],l:['absd',-1]},open:{}};
 const THMONTH=['ต.ค.','พ.ย.','ธ.ค.','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.'];
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -700,6 +711,49 @@ function trendChart(el,ser,kind,side){
   el.querySelectorAll('.tb').forEach(b=>{const r=ser[+b.dataset.i],a=acts[+b.dataset.i],e=exp(r.m);
     b.onmousemove=ev=>tip(ev,`<b>${mLab(r.m)} · ${kind==='cum'?'สะสม':'เฉพาะเดือน'}</b><br>ค่าที่ควรเป็น ${fmt(e)}<br>ผลจริง ${fmt(a)}<br>ผลต่าง ${fmt(a-e)} (${pctS(dev(a,e))})`);b.onmouseleave=hideTip});
 }
+function peerMedian(key,h){
+  const peers=H.filter(x=>x.lvl===h.lvl);
+  const per=peers.map(x=>MS.map((m,k)=>{const v=metricVal(key,x.P,x.AM[k]).A;return v}));
+  const med=a=>{const b=a.slice().sort((p,q)=>p-q),n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null};
+  return {n:peers.length,cum:MS.map((m,k)=>med(per.map(r=>r[k]))),mon:MS.map((m,k)=>med(per.map(r=>r[k]-(k>0?r[k-1]:0))))};
+}
+function trendChart2(el,ser,kind,side,peer){
+  const W=Math.max(320,el.clientWidth||900),Hh=260,pl=46,pr=12,pt=14,pb=30;
+  const thr=st.thr/100,plan=ser.length?ser[0].plan:0,U=1e6;
+  const exp=m=>kind==='cum'?plan*m/12:plan/12;
+  const acts=ser.map(r=>kind==='cum'?r.cumA:r.monA);
+  const pv=peer?(kind==='cum'?peer.cum:peer.mon):[];
+  const vals=[0,...acts,...pv.filter(v=>v!=null)];for(let m=1;m<=12;m++)vals.push(exp(m));
+  let lo=Math.min(...vals),hi=Math.max(...vals);if(hi===lo)hi=lo+1;
+  const step=niceStep((hi-lo)/U/5);hi=Math.ceil(hi/U/step)*step*U;lo=Math.floor(lo/U/step)*step*U;
+  const cw=(W-pl-pr)/12,x=m=>pl+(m-0.5)*cw,bw=Math.min(76,cw*0.72);
+  const y=v=>pt+(hi-v)/(hi-lo)*(Hh-pt-pb);
+  let s=`<svg width="${W}" height="${Hh}" style="display:block;font-family:inherit">`;
+  for(let v=lo;v<=hi+1;v+=step*U){s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#e4e7ec"/><text x="${pl-6}" y="${y(v)+4}" font-size="11" text-anchor="end" fill="#667085">${(v/U).toLocaleString('th-TH',{maximumFractionDigits:2})}</text>`}
+  for(let m=0;m<=12;m++)s+=`<line x1="${pl+m*cw}" x2="${pl+m*cw}" y1="${pt}" y2="${Hh-pb}" stroke="#f2f4f7"/>`;
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#98a2b3"/>`;
+  ser.forEach((r,i)=>{const a=acts[i],e=exp(r.m),d=dev(a,e);
+    const c=(d==null||Math.abs(d)<=thr)?'#0f8a5f':(d>0?'#b4234a':'#c2410c');
+    s+=`<rect x="${x(r.m)-bw/2}" y="${Math.min(y(0),y(a))}" width="${bw}" height="${Math.max(1,Math.abs(y(a)-y(0)))}" fill="${c}"/>`;});
+  // target dashed
+  if(kind==='cum')s+=`<polyline points="${Array.from({length:12},(_,i)=>`${x(i+1)},${y(exp(i+1))}`).join(' ')}" fill="none" stroke="#101828" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  else s+=`<line x1="${x(1)-cw*0.4}" x2="${x(12)+cw*0.4}" y1="${y(exp(1))}" y2="${y(exp(1))}" stroke="#101828" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  // peer median line
+  if(peer){const pts=ser.map((r,i)=>pv[i]==null?null:[x(r.m),y(pv[i])]).filter(Boolean);
+    if(pts.length>1)s+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#7c4dcc" stroke-width="2"/>`;
+    pts.forEach(p=>{s+=`<rect x="${p[0]-4}" y="${p[1]-4}" width="8" height="8" transform="rotate(45 ${p[0]} ${p[1]})" fill="#7c4dcc"/>`});}
+  for(let m=1;m<=12;m++){s+=`<text x="${x(m)}" y="${Hh-pb+18}" font-size="12" text-anchor="middle" fill="${m<=MS[MS.length-1]?'#344054':'#98a2b3'}">${THM[m-1]}${yy(m)}</text>`;
+    s+=`<rect class="hz" data-m="${m}" x="${pl+(m-1)*cw}" y="${pt}" width="${cw}" height="${Hh-pt-pb}" fill="transparent"/>`;}
+  s+='</svg>';el.innerHTML=s;
+  el.querySelectorAll('.hz').forEach(z=>{const m=+z.dataset.m,i=ser.findIndex(r=>r.m===m);
+    z.onmousemove=ev=>{const e=exp(m);let h=`<b>${THM[m-1]}${yy(m)}</b><br><span style="color:#ddd">▢</span> เป้าหมาย${kind==='cum'?'สะสม (แผนทั้งปี × '+m+'/12)':'ต่อเดือน (แผนทั้งปี ÷ 12)'}: ${(e/U).toLocaleString('th-TH',{maximumFractionDigits:2})} ลบ.`;
+      if(peer&&i>=0&&pv[i]!=null)h+=`<br><span style="color:#b89cf0">■</span> มัธยฐานกลุ่ม (${kind==='cum'?'สะสม':'รายเดือน'}): ${(pv[i]/U).toLocaleString('th-TH',{maximumFractionDigits:2})} ลบ.`;
+      if(i>=0){const a=acts[i],d=dev(a,e);h+=`<br><span style="color:${(d==null||Math.abs(d)<=thr)?'#34d399':(d>0?'#f472b6':'#fb923c')}">■</span> ผลจริง${kind==='cum'?'สะสม':'รายเดือน'}: ${(a/U).toLocaleString('th-TH',{maximumFractionDigits:2})} ลบ.<br>คลาดเคลื่อน ${pctS(d)}`}
+      else h+='<br><span style="color:#aaa">ยังไม่มีข้อมูลผลจริง</span>';
+      tip(ev,h)};z.onmouseleave=hideTip});
+  $('#trLeg').innerHTML=`<span><i style="border:2px dashed #101828;background:none;height:10px"></i>เป้าหมาย${kind==='cum'?'สะสม (แผนทั้งปี × เดือน/12)':'ต่อเดือน (แผนทั้งปี ÷ 12)'}</span>${peer?`<span><i style="background:#7c4dcc"></i>มัธยฐานกลุ่มระดับ ${esc(peer.lvl)} (${peer.n} แห่ง)</span>`:''}<span><i style="background:#0f8a5f"></i>ผลจริงอยู่ในช่วง ±${st.thr}%</span><span><i style="background:#b4234a"></i>สูงกว่าเป้าเกินเกณฑ์</span><span><i style="background:#c2410c"></i>ต่ำกว่าเป้าเกินเกณฑ์</span>`;
+}
+function niceStep(r){const p=Math.pow(10,Math.floor(Math.log10(r||1))),f=r/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
 function renderTrend(){
   const hs=selHosp();
   const ML=metricList();
@@ -709,7 +763,11 @@ function renderTrend(){
   const it=ML.find(x=>x[0]===st.trm)||ML[0],side=it[2];
   $('#trTitle').textContent='แนวโน้มรายเดือน เทียบค่าที่ควรเป็น — '+it[1]+' — '+scopeLabel(hs);
   const ser=trendSeries(it[0],hs);
-  trendChart($('#trCum'),ser,'cum',side);trendChart($('#trMon'),ser,'mon',side);
+  const one=st.hosp?H.find(x=>x.code===st.hosp):null;
+  const peer=one?Object.assign(peerMedian(it[0],one),{lvl:one.lvl}):null;
+  $('#trChartTitle').textContent=`ผลจริงเทียบเป้าหมาย ${st.trk==='cum'?'สะสม':'รายเดือน'} (ล้านบาท)`;
+  document.querySelectorAll('.seg button').forEach(b=>{b.classList.toggle('on',b.dataset.k===st.trk);b.onclick=()=>{st.trk=b.dataset.k;renderTrend()}});
+  trendChart2($('#trChart'),ser,st.trk,side,peer);
   let h=`<thead><tr><th class="l">เดือน</th><th>ควรเป็น (สะสม)</th><th>ผลสะสม</th><th>% สะสม</th><th class="l">สถานะสะสม</th><th>ควรเป็น (รายเดือน)</th><th>ผลรายเดือน</th><th>% รายเดือน</th><th class="l">สถานะรายเดือน</th></tr></thead><tbody>`;
   ser.forEach(r=>{const sc=status(r.cumA,r.cumE,side),sm=status(r.monA,r.monE,side),cl=x=>x.good>0?'pos':x.good<0?'neg':'';
     h+=`<tr><td class="l">${THMF[r.m-1]} ${r.m<=3?+D.fy-1:D.fy}</td><td>${fmt(r.cumE)}</td><td>${fmt(r.cumA)}</td><td class="${cl(sc)}">${pctS(dev(r.cumA,r.cumE))}</td><td class="l">${badge(sc)}</td><td>${fmt(r.monE)}</td><td>${fmt(r.monA)}</td><td class="${cl(sm)}">${pctS(dev(r.monA,r.monE))}</td><td class="l">${badge(sm)}</td></tr>`});
